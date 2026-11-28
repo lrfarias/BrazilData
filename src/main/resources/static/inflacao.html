@@ -220,6 +220,7 @@
 
 <script src="/js/formatters.js"></script>
 <script src="/js/layout.js?v=9"></script>
+<script src="/js/apiClient.js"></script>
 <script src="/js/chart-utils.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -239,7 +240,6 @@ let horizonteMeses = 999;
 
 let chartErosao = null, chartIndices = null, chartSalario = null, chartGrupos = null;
 
-// Repinta gráficos ao alternar Dark/Light pelo layout.js
 window.addEventListener('tema', () => {
   if (serieIpca.length) {
     recalcularCorrecao();
@@ -247,24 +247,11 @@ window.addEventListener('tema', () => {
   }
 });
 
-// Formata data no padrão exigido pelo BCB (dd/MM/yyyy), sempre dentro do limite de 10 anos
 function janelaDatasBcb(meses = 116) {
   const fim = new Date();
   const ini = new Date(fim.getFullYear(), fim.getMonth() - Math.min(meses, 118), 1);
   const fmt = d => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
   return { dataInicial: fmt(ini), dataFinal: fmt(fim) };
-}
-
-async function fetchJsonComTimeout(url, ms = 10000) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), ms);
-  try {
-    const r = await fetch(url, { signal: ctrl.signal });
-    if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    return await r.json();
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function normalizarSgs(json) {
@@ -284,29 +271,24 @@ function normalizarSgs(json) {
   }).filter(Boolean);
 }
 
-// Busca no proxy Spring Boot -> BCB direto com dataInicial/dataFinal (<= 10 anos) -> BCB ultimos
+// Busca via apiClient (proxy Spring Boot -> fallback BCB direto)
 async function buscarSgs(codigo, meses = 116) {
   const { dataInicial, dataFinal } = janelaDatasBcb(meses);
   const lim = Math.min(meses, 118);
   const urls = [
-    `/api/bcb/serie/${codigo}?ultimos=${lim}`,
+    location.protocol !== 'file:' ? `/api/bcb/serie/${codigo}?ultimos=${lim}` : null,
     `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${codigo}/dados?formato=json&dataInicial=${encodeURIComponent(dataInicial)}&dataFinal=${encodeURIComponent(dataFinal)}`,
     `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${codigo}/dados/ultimos/${lim}?formato=json`
   ];
-  for (const url of urls) {
-    try {
-      const json = await fetchJsonComTimeout(url, 9000);
-      const dados = normalizarSgs(json);
-      if (dados.length > 0) return dados;
-    } catch {}
-  }
-  throw new Error(`Falha ao carregar SGS ${codigo}`);
+  const json = await BDAPI.fetchWithFallback(urls, { timeoutMs: 9000 });
+  const dados = normalizarSgs(json);
+  if (!dados.length) throw new Error(`SGS ${codigo} vazio`);
+  return dados;
 }
 
-// Fallback oficial direto do IBGE SIDRA (Tabela 1737: v/63 = IPCA mensal, v/2265 = IPCA 12m)
+// Fallback oficial via proxy /api/ibge/sidra (Tabela 1737: v/63 = IPCA mensal, v/2265 = IPCA 12m)
 async function buscarIpcaSidra(variavel = 63, ultimos = 120) {
-  const url = `https://apisidra.ibge.gov.br/values/t/1737/n1/all/v/${variavel}/p/last%20${ultimos}?formato=json`;
-  const json = await fetchJsonComTimeout(url, 10000);
+  const json = await BDAPI.sidra(`/values/t/1737/n1/all/v/${variavel}/p/last%20${ultimos}`);
   if (!Array.isArray(json) || json.length < 2) throw new Error('SIDRA 1737 vazio');
   return json.slice(1).map(row => {
     const cod = String(row.D3C || '');
@@ -322,7 +304,6 @@ async function buscarIpcaSidra(variavel = 63, ultimos = 120) {
   }).filter(Boolean);
 }
 
-// Acumulado móvel de 12 meses (composição real)
 function calcularAcumulado12m(serieMensal) {
   const out = [];
   for (let i = 11; i < serieMensal.length; i++) {
@@ -333,7 +314,6 @@ function calcularAcumulado12m(serieMensal) {
   return out;
 }
 
-// Calculadora de Correção Monetária
 function popularSelectsDatas() {
   const tipo = $('calcIndice').value;
   const base = (tipo === 'igpm' && serieIgpm.length) ? serieIgpm : serieIpca;
@@ -441,7 +421,6 @@ function recalcularCorrecao() {
   });
 }
 
-// Painel Analítico (3 Abas)
 function setAbaAnalise(aba) {
   abaAnalise = aba;
   const on = 'px-3 py-1.5 rounded-md din-card-bg din-text-main border din-border transition cursor-pointer';
@@ -557,10 +536,10 @@ function desenharSalarioVsInflacao() {
 }
 
 async function carregarGruposIbge() {
-  $('subGrupos').textContent = 'Consultando grupos oficiais do IPCA direto na API SIDRA do IBGE (Tabela 7060)...';
-  const url = 'https://apisidra.ibge.gov.br/values/t/7060/n1/all/v/2265/p/last%201/c315/7170,7445,7486,7558,7625,7660,7712,7766,7786?formato=json';
+  $('subGrupos').textContent = 'Consultando grupos oficiais do IPCA (IBGE · SIDRA 7060)...';
+  const pathSidra = '/values/t/7060/n1/all/v/2265/p/last%201/c315/7170,7445,7486,7558,7625,7660,7712,7766,7786';
   try {
-    const json = await fetchJsonComTimeout(url, 10000);
+    const json = await BDAPI.sidra(pathSidra);
     const linhas = json.slice(1).map(row => ({
       nome: String(row.D4N || '').replace(/^\d+\./, '').trim(),
       val: parseFloat(String(row.V).replace(',', '.')),
@@ -573,7 +552,7 @@ async function carregarGruposIbge() {
     $('subGrupos').textContent = `Variação acumulada em 12 meses por grupo de despesas — Ref.: ${dadosGrupos.mes} (IBGE / SIDRA 7060).`;
     desenharGrupos();
   } catch {
-    $('subGrupos').textContent = 'API SIDRA do IBGE indisponível no momento. Tente novamente em instantes.';
+    $('subGrupos').innerHTML = 'API SIDRA do IBGE indisponível no momento. <button type="button" onclick="carregarGruposIbge()" class="underline din-green font-semibold ml-1 cursor-pointer">Tentar novamente</button>';
   }
 }
 
@@ -609,7 +588,6 @@ function desenharGrupos() {
   });
 }
 
-// Exportações PNG, CSV e ABNT
 function baixarErosaoPNG() {
   if (!window.BDChart || !ultimoCalculo) return;
   const { trecho, valorOrig, nomeIndice } = ultimoCalculo;
@@ -668,7 +646,6 @@ function citarInflacaoABNT(btn) {
   }, btn);
 }
 
-// Inicialização resiliente (Promise.allSettled + fallback IBGE SIDRA)
 (async () => {
   const [rIpca, rIgpm, rIpca12, rSm] = await Promise.allSettled([
     buscarSgs(433, 116).catch(() => buscarIpcaSidra(63, 118)),

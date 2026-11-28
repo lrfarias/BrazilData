@@ -231,6 +231,7 @@
 
 <script src="/js/formatters.js"></script>
 <script src="/js/layout.js?v=9"></script>
+<script src="/js/apiClient.js"></script>
 <script src="/js/chart-utils.js?v=1"></script>
 <script src="/js/uf-utils.js?v=2"></script>
 <script>
@@ -239,7 +240,6 @@ const fmtNum = (v, d = 0) => window.BDFmt ? BDFmt.num(v, d) : Number(v || 0).toL
 const fmtMoeda = v => window.BDFmt ? BDFmt.compactBRL(v) : Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
 const fmtTon = t => window.BDFmt ? BDFmt.ton(t) : fmtNum(t, 0) + ' t';
 
-// Códigos oficiais de produto na Tabela SIDRA 5457 (IBGE PAM)
 const CULTURAS = [
   { id: '40124', nome: 'Soja em grão' },
   { id: '40122', nome: 'Milho em grão' },
@@ -392,12 +392,10 @@ async function carregarDadosCultura() {
   } catch {}
 
   $('statusAgro').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16C784] animate-pulse"></span><span>Carregando ${culturaSel.nome} (IBGE PAM)...</span>`;
-  const url = `https://apisidra.ibge.gov.br/values/t/5457/n3/all/v/216,214,215/p/last%205/c782/${culturaSel.id}?formato=json`;
+  const pathSidra = `/values/t/5457/n3/all/v/216,214,215/p/last%205/c782/${culturaSel.id}`;
 
   try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error('SIDRA ' + r.status);
-    const json = await r.json();
+    const json = await BDAPI.sidra(pathSidra);
     const linhas = json.slice(1);
     if (!linhas.length) throw new Error('Sem dados');
 
@@ -408,7 +406,7 @@ async function carregarDadosCultura() {
     aplicarEstadoCulturaCarregado();
   } catch (e) {
     console.error(e);
-    $('statusAgro').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#EA3943]"></span><span>IBGE PAM indisponível no momento.</span>`;
+    $('statusAgro').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#EA3943]"></span><span>IBGE PAM indisponível no momento. <button type="button" onclick="carregarDadosCultura()" class="underline din-green font-semibold ml-1 cursor-pointer">Tentar novamente</button></span>`;
   }
 }
 
