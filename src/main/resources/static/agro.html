@@ -239,6 +239,7 @@
 <script src="/js/formatters.js"></script>
 <script src="/js/layout.js?v=9"></script>
 <script src="/js/apiClient.js"></script>
+<script src="/js/url-state.js"></script>
 <script src="/js/chart-utils.js?v=1"></script>
 <script src="/js/uf-utils.js?v=2"></script>
 <script>
@@ -437,6 +438,13 @@ function aplicarEstadoCulturaCarregado() {
 function atualizarVisualizacaoAgro() {
   if (!dadosUf.length) return;
   const k = $('selMetricaAgro').value;
+  if (window.BDURL) {
+    BDURL.escrever({
+      cultura: culturaSel.id,
+      uf: ufInspecionada || '',
+      metrica: k
+    });
+  }
   const ordenados = [...dadosUf].sort((a, b) => b[k] - a[k]);
   const dMin = ordenados[ordenados.length - 1];
   const dMax = ordenados[0];
@@ -678,6 +686,21 @@ function citarAgroABNT(btn) {
 }
 
 (async () => {
+  const estadoUrl = window.BDURL
+    ? BDURL.ler({ cultura: CULTURAS[0].id, uf: '', metrica: 'prod' })
+    : { cultura: CULTURAS[0].id, uf: '', metrica: 'prod' };
+
+  if (CULTURAS.some(c => c.id === estadoUrl.cultura)) {
+    culturaSel = CULTURAS.find(c => c.id === estadoUrl.cultura);
+  }
+  if (estadoUrl.metrica && ['prod', 'valor', 'area', 'rend'].includes(estadoUrl.metrica) && $('selMetricaAgro')) {
+    $('selMetricaAgro').value = estadoUrl.metrica;
+  }
+  if (estadoUrl.uf) {
+    ufInspecionada = estadoUrl.uf.toUpperCase();
+  }
+
+  $('titMapaAgro').textContent = `Mapa da Produção — ${culturaSel.nome}`;
   renderBotoesCultura();
   iniciarMapaAgro();
   await carregarDadosCultura();
