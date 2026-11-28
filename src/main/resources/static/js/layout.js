@@ -337,7 +337,10 @@ th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--gr)}
             <svg class="w-4 h-4 din-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/></svg>
             Exportar Relatório (PDF)
           </button>
-
+          <button id="bdCopiarResumo" type="button" class="w-full text-left flex items-center gap-3 px-4 py-2 text-xs font-semibold din-text-main hover:din-secondary-bg transition cursor-pointer">
+            <svg class="w-4 h-4 din-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span id="bdCopiarResumoTxt">Copiar resumo para compartilhar</span>
+          </button>
           <div class="my-1.5 border-t din-border"></div>
           <p class="px-4 py-1 text-[10px] font-bold uppercase tracking-wider din-text-muted">Módulos</p>
           <div class="max-h-52 overflow-y-auto">
@@ -453,7 +456,23 @@ th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--gr)}
       txtF.textContent = document.fullscreenElement ? 'Sair Tela Cheia' : 'Modo Tela Cheia';
     });
   }
-
+const btnResumo = document.getElementById('bdCopiarResumo');
+  const txtResumo = document.getElementById('bdCopiarResumoTxt');
+  if (btnResumo && txtResumo) {
+    btnResumo.onclick = async () => {
+      const titulo = document.title.replace(/\s*[—·-]\s*BrasilEmDados$/i, '').trim();
+      const desc = document.querySelector('meta[name="description"]')?.content?.trim() || sub;
+      const url = location.href;
+      const texto = `📊 ${titulo} — BrasilEmDados\n${desc}\n\nAcesse: ${url}`;
+      try {
+        await navigator.clipboard.writeText(texto);
+        txtResumo.textContent = 'Resumo copiado ✓';
+        setTimeout(() => { txtResumo.textContent = 'Copiar resumo para compartilhar'; }, 2000);
+      } catch {
+        prompt('Copie o resumo abaixo:', texto);
+      }
+    };
+  }
   const DICIONARIO = {
     PIB: 'Soma de todos os bens e serviços finais produzidos em um território em um período.',
     VAB: 'Valor que cada setor (Agro, Indústria, Serviços) agrega aos insumos antes dos impostos.',

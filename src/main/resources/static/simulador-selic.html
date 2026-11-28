@@ -3,6 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="BrasilEmDados">
+<meta property="og:title" content="Simulador Selic, Renda Fixa & Juro Real — BrasilEmDados">
+<meta property="og:description" content="Simule aportes, juros compostos, IR regressivo e rendimento real descontando o IPCA com a Selic oficial do BCB.">
+<meta property="og:url" content="https://brasilemdadosp.com/simulador-selic">
+<meta property="og:image" content="https://brasilemdadosp.com/download.png">
+<meta name="twitter:card" content="summary_large_image">
 <title>Simulador Selic, Renda Fixa & Juro Real — BrasilEmDados</title>
 <link rel="stylesheet" href="/css/tailwind.min.css">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -308,6 +315,7 @@
 <!-- Utilitários Compartilhados -->
 <script src="/js/formatters.js"></script>
 <script src="/js/layout.js?v=9"></script>
+<script src="/js/apiClient.js"></script>
 <script src="/js/chart-utils.js?v=1"></script>
 
 <script>
@@ -321,13 +329,11 @@ let abaGraf = 'pat';
 let taxasBC = { selic: 10.75, cdi: 10.65, ipca: 4.5 };
 let histBC = null, ultimoEstado = null;
 
-// Repinta gráficos ao alternar Dark/Light pelo layout.js
 window.addEventListener('tema', () => {
   calc();
   if (histBC) desenharBC();
 });
 
-// Exportação PNG e ABNT integradas ao chart-utils.js
 function baixarGraficoAtivo() {
   if (!window.BDChart) return;
   const anos = v('anos');
@@ -367,7 +373,6 @@ function citarCenarioABNT(btn) {
   }, btn);
 }
 
-// Matemática Financeira
 const IR = d => d <= 180 ? .225 : d <= 360 ? .20 : d <= 720 ? .175 : .15;
 const taxaMes = a => Math.pow(1 + a, 1 / 12) - 1;
 
@@ -442,7 +447,6 @@ function calcularPontoInflexao(p, m, c0, ap) {
   return null;
 }
 
-// Controles de Interface
 function setModoCalc(m) {
   modoCalc = m;
   const on = 'py-1.5 rounded-md din-card-bg din-text-main border din-border transition cursor-pointer';
@@ -518,7 +522,6 @@ function setAbaGraf(a) {
   }
 }
 
-// Cálculo Principal
 function calc() {
   const c0 = v('c0');
   const anos = v('anos'), m = anos * 12;
@@ -621,7 +624,6 @@ function calc() {
   if (abaGraf === 'fluxo') desenharFluxo();
 }
 
-// Gráficos
 function desenharPatrimonio() {
   const { P, c0, ap, anos, ipca } = ultimoEstado;
   const c = BD.cor(), L = [...Array(anos + 1).keys()];
@@ -716,19 +718,10 @@ function desenharFluxo() {
   });
 }
 
+// Busca padronizada via apiClient (proxy Spring Boot -> fallback BCB direto)
 async function fetchBcbSerie(id, ultimos) {
-  const urls = [
-    `/api/bcb/serie/${id}?ultimos=${ultimos}`,
-    `https://api.bcb.gov.br/dados/serie/bcdata.sgs.${id}/dados/ultimos/${ultimos}?formato=json`
-  ];
-  for (const url of urls) {
-    try {
-      const r = await fetch(url);
-      if (!r.ok) continue;
-      const j = await r.json();
-      if (Array.isArray(j) && j.length) return j;
-    } catch {}
-  }
+  const j = await BDAPI.bcb(id, ultimos);
+  if (Array.isArray(j) && j.length) return j;
   throw new Error('SGS ' + id);
 }
 
@@ -756,7 +749,7 @@ async function carregarHistoricoBC() {
     $('subGrafBC').textContent = 'Série histórica oficial (BCB SGS): Selic anualizada (4189) vs. IPCA acumulado em 12 meses (13522).';
     desenharBC();
   } catch {
-    $('subGrafBC').textContent = 'Não foi possível carregar o histórico de 5 anos do Banco Central no momento.';
+    $('subGrafBC').innerHTML = 'Não foi possível carregar o histórico de 5 anos do Banco Central no momento. <button type="button" onclick="carregarHistoricoBC()" class="underline din-green font-semibold ml-1 cursor-pointer">Tentar novamente</button>';
   }
 }
 
@@ -781,7 +774,6 @@ function desenharBC() {
   });
 }
 
-// Exportação CSV e Link Compartilhável
 function exportarCSV() {
   if (!ultimoEstado) return;
   const { P, c0, ap, anos, ipca } = ultimoEstado;
@@ -829,7 +821,6 @@ async function sgs(c) {
   return { v: parseFloat(j[0].valor), d: j[0].data };
 }
 
-// Inicialização
 (() => {
   const usouURL = lerURL();
   calc();
