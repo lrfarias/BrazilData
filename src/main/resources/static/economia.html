@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>BrasilEmDados — Economia e Indicadores</title>
     <meta name="description" content="Hub econômico do BrasilEmDados: PIB estadual, impostos e IDH, câmbio global, simulador Selic, panorama mundial, inflação oficial, contas públicas e agronegócio.">
-   <link rel="stylesheet" href="/css/tailwind.min.css"> 
+    <link rel="stylesheet" href="/css/tailwind.min.css">
     <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2">
-    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="/css/theme.css">
 </head>
 <body class="min-h-screen font-sans flex flex-col justify-between">
 
@@ -448,6 +448,9 @@
 
         </main>
 
+        <!-- Leitura Cruzada / Você Sabia -->
+        <section id="bdVoceSabiaHub" class="max-w-7xl mx-auto px-4 sm:px-6 pb-6"></section>
+
         <!-- Card Informativo Inferior -->
         <section class="max-w-7xl mx-auto px-4 sm:px-6 pb-12">
             <div class="din-card-bg border din-border rounded-2xl p-5 flex items-start sm:items-center gap-4 shadow-sm">
@@ -473,14 +476,7 @@
 
     <script src="/js/formatters.js"></script>
     <script src="/js/layout.js?v=9"></script>
-    <script>
-        document.querySelectorAll('.card-modulo').forEach(card => {
-            card.addEventListener('click', e => {
-                if (e.target.closest('a')) return;
-                const destino = card.getAttribute('data-href');
-                if (destino) window.location.href = BD.rota(destino);
-            });
-        });
-    </script>
+    <script src="/js/voce-sabia.js"></script>
+    <script src="/js/modulos/economia.js"></script>
 </body>
 </html>

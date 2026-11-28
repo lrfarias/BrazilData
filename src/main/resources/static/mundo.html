@@ -16,7 +16,7 @@
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js"></script>
 <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2">
-<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="/css/theme.css">
 </head>
 <body class="min-h-screen font-sans flex flex-col justify-between">
 <div>
@@ -425,6 +425,8 @@
       </div>
     </section>
 
+    <div id="bdVoceSabiaMundo"></div>
+
     <!-- 6. GOVERNANÇA DE DADOS -->
     <section class="din-card-bg border din-border rounded-xl p-4 sm:p-5 shadow-sm space-y-3 ocultar-em-presentation">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -446,54 +448,11 @@
 
 <script src="/js/formatters.js"></script>
 <script src="/js/layout.js?v=9"></script>
+<script src="/js/url-state.js"></script>
 <script src="/js/chart-utils.js?v=1"></script>
-<script src="js/mundo/constantes.js"></script>
-<script src="js/mundo/app.js?v=3"></script>
-<script>
-function baixarParceirosPNG() {
-  if (!window.BDChart) return;
-  const pais = document.getElementById('rxNome')?.textContent || 'País';
-  BDChart.baixarPNG('grafParceiros', {
-    titulo: `Principais Parceiros Comerciais — ${pais}`,
-    subtitulo: 'Participação percentual no comércio bilateral',
-    fonte: 'UN Comtrade / OEC',
-    nomeArquivo: `brasilemdados-parceiros-${pais.toLowerCase().replace(/\s+/g, '-')}`
-  });
-}
-
-function baixarHistMundoPNG() {
-  if (!window.BDChart) return;
-  const pais = document.getElementById('rxNome')?.textContent || 'País';
-  const sel = document.getElementById('histSerieTipo');
-  const serieTxt = sel ? sel.options[sel.selectedIndex].text : 'Série histórica';
-  BDChart.baixarPNG('grafMiniPais', {
-    titulo: `${pais} — ${serieTxt}`,
-    subtitulo: 'Série histórica observada',
-    fonte: sel?.value === 'moeda' ? 'Banco Central Europeu (Frankfurter)' : 'Banco Mundial (API v2)',
-    nomeArquivo: `brasilemdados-historico-${pais.toLowerCase().replace(/\s+/g, '-')}`
-  });
-}
-
-function baixarCompMundoPNG() {
-  if (!window.BDChart) return;
-  const sel = document.getElementById('compGrafMetrica');
-  const metrica = sel ? sel.options[sel.selectedIndex].text.replace('Gráfico: ', '') : 'Comparativo';
-  BDChart.baixarPNG('grafComparador', {
-    titulo: `Comparador Multi-País — ${metrica}`,
-    subtitulo: 'Indicadores macroeconômicos internacionais',
-    fonte: 'Banco Mundial (API v2) · PNUD · BCE',
-    nomeArquivo: 'brasilemdados-comparador-global'
-  });
-}
-
-function citarMundoABNT(btn) {
-  if (!window.BDChart) return;
-  const pais = document.getElementById('rxNome')?.textContent || 'Panorama Global';
-  BDChart.copiarABNT({
-    titulo: `Panorama Econômico Global e Indicadores de ${pais}`,
-    fonteOficial: 'Banco Mundial (API v2), PNUD, UN Comtrade e Banco Central Europeu'
-  }, btn);
-}
-</script>
+<script src="/js/voce-sabia.js"></script>
+<script src="/js/mundo/constantes.js"></script>
+<script src="/js/mundo/app.js?v=3"></script>
+<script src="/js/modulos/mundo.js"></script>
 </body>
 </html>

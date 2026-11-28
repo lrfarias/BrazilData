@@ -253,6 +253,20 @@
       }
     }
 
+    if (window.BDURL) {
+      BDURL.escrever({
+        c0: c0,
+        ap: ap,
+        anos: anos,
+        selic: v('selic'),
+        cdi: v('cdi'),
+        ipca: v('ipca'),
+        cdb: v('pctCdb'),
+        lci: v('pctLci'),
+        ipcap: v('spreadIpca')
+      });
+    }
+
     const aliqVenc = IR(m * 30);
     const lciPct = v('pctLci');
     const cdbEquiv = lciPct / (1 - aliqVenc);
@@ -503,12 +517,15 @@
   }
 
   function copiarLink() {
-    const qs = new URLSearchParams({
+    const params = {
       c0: v('c0'), ap: v('ap'), anos: v('anos'),
       selic: v('selic'), cdi: v('cdi'), ipca: v('ipca'),
       cdb: v('pctCdb'), lci: v('pctLci'), ipcap: v('spreadIpca')
-    });
-    const url = `${location.origin}${location.pathname}?${qs.toString()}`;
+    };
+    const qs = new URLSearchParams(params);
+    const url = window.BDURL
+      ? BDURL.linkAtual(params)
+      : `${location.origin}${location.pathname}?${qs.toString()}`;
     navigator.clipboard?.writeText(url);
     const btn = $('btnLink');
     btn.textContent = 'Link copiado ✓';
