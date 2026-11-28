@@ -228,6 +228,7 @@
 <script src="/js/formatters.js"></script>
 <script src="/js/layout.js?v=9"></script>
 <script src="/js/apiClient.js"></script>
+<script src="/js/url-state.js"></script>
 <script src="/js/chart-utils.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -351,6 +352,9 @@ function recalcularCorrecao() {
   if (!base.length) return;
 
   const valorOrig = Math.max(1, parseFloat($('calcValor').value) || 0);
+  if (window.BDURL) {
+    BDURL.escrever({ valor: valorOrig, indice: tipo });
+  }
   let ymIni = $('calcIni').value;
   let ymFim = $('calcFim').value;
 
@@ -702,6 +706,19 @@ function citarInflacaoABNT(btn) {
   $('statusFonte').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16C784]"></span><span>Dados oficiais atualizados (${ultIpca.label})</span>`;
 
   popularSelectsDatas();
+
+  const estadoUrl = window.BDURL
+    ? BDURL.ler({ valor: 1000, indice: 'ipca' })
+    : { valor: 1000, indice: 'ipca' };
+
+  if (estadoUrl.indice && ['ipca', 'igpm'].includes(estadoUrl.indice) && $('calcIndice')) {
+    $('calcIndice').value = estadoUrl.indice;
+    popularSelectsDatas();
+  }
+  if ($('calcValor') && Number(estadoUrl.valor) > 0) {
+    $('calcValor').value = estadoUrl.valor;
+  }
+
   recalcularCorrecao();
   desenharAbaAnalise();
 })();
