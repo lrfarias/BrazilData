@@ -319,6 +319,40 @@
     }, btn);
   }
 
+  function montarVoceSabiaFiscal() {
+    if (!window.BDVoceSabia) return;
+    const notas = [];
+
+    if (serieDbgg.length && serieDlsp.length) {
+      const uDbgg = serieDbgg[serieDbgg.length - 1];
+      const uDlsp = serieDlsp[serieDlsp.length - 1];
+      const gap = uDbgg.v - uDlsp.v;
+      notas.push({
+        tag: 'LEITURA CRUZADA',
+        titulo: 'Por que a Dívida Bruta é maior que a Dívida Líquida?',
+        texto: `Na referência <strong>${uDbgg.label}</strong>, a DBGG está em <strong>${fmtNum(uDbgg.v, 1)}% do PIB</strong> e a DLSP em <strong>${fmtNum(uDlsp.v, 1)}% do PIB</strong> (diferença de <strong>${fmtNum(gap, 1)} p.p.</strong>). A dívida líquida abate ativos financeiros do setor público — entre eles as reservas internacionais —, o que explica a distância entre os dois indicadores.`,
+        ref: 'BCB SGS 13762 & 4513',
+        linkHref: '/cambio',
+        linkTexto: 'Acompanhar câmbio'
+      });
+    }
+
+    if (seriePrim.length && serieJuros.length) {
+      const uPrim = seriePrim[seriePrim.length - 1];
+      const uJuros = serieJuros[serieJuros.length - 1];
+      notas.push({
+        tag: 'DINÂMICA FISCAL',
+        titulo: 'Primário e juros nominais contam metades diferentes da história',
+        texto: `Em 12 meses (<strong>${uPrim.label}</strong>), o resultado primário está em <strong>${uPrim.v >= 0 ? '+' : ''}${fmtNum(uPrim.v, 2)}% do PIB</strong>, enquanto os juros nominais somam <strong>${fmtNum(uJuros.v, 2)}% do PIB</strong>. Mesmo quando o esforço primário melhora, o custo dos juros e o ritmo de crescimento do PIB determinam se a relação Dívida/PIB cai ou sobe.`,
+        ref: 'BCB SGS 5793 & 5760',
+        linkHref: '/simulador-selic',
+        linkTexto: 'Simular juros e inflação'
+      });
+    }
+
+    BDVoceSabia.render('bdVoceSabiaFiscal', notas);
+  }
+
   async function carregarDadosFiscais() {
     $('statusFiscal').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16C784] animate-pulse"></span><span>Sincronizando estatísticas fiscais do Banco Central...</span>`;
 
@@ -371,6 +405,7 @@
       aplicarCenario('base');
       $('statusFiscal').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16C784]"></span><span>Estatísticas fiscais oficiais BCB (${refLabel || 'atualizado'})</span>`;
       desenharHistorico();
+      montarVoceSabiaFiscal();
     } else {
       $('statusFiscal').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#EA3943]"></span><span>Banco Central indisponível no momento. <button type="button" onclick="carregarDadosFiscais()" class="underline din-green font-semibold ml-1 cursor-pointer">Tentar novamente</button></span>`;
     }

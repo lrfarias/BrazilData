@@ -174,14 +174,45 @@
     }
   }
 
+  function montarVoceSabiaAgro(lider) {
+    if (!window.BDVoceSabia || !dadosUf.length) return;
+    const notas = [];
+
+    if (lider) {
+      const top3Share = dadosUf.slice(0, 3).reduce((acc, item) => acc + item.shareProd, 0);
+      notas.push({
+        tag: 'LEITURA CRUZADA',
+        titulo: `Concentração regional em ${culturaSel.nome}`,
+        texto: `Em <strong>${anoSafra || 'IBGE PAM'}</strong>, <strong>${lider.nome} (${lider.sigla})</strong> lidera a produção nacional de <strong>${culturaSel.nome}</strong> com <strong>${fmtNum(lider.shareProd, 1)}%</strong> do total (<strong>${fmtTon(lider.prod)}</strong>). Os 3 maiores estados concentram <strong>${fmtNum(top3Share, 1)}%</strong> da colheita.`,
+        ref: `IBGE PAM · Tabela SIDRA 5457 (${culturaSel.nome})`,
+        linkHref: '/terminal-pib',
+        linkTexto: 'Ver PIB e vocação estadual'
+      });
+    }
+
+    const maiorRend = [...dadosUf].sort((a, b) => b.rend - a.rend)[0];
+    if (maiorRend && totaisBrasil.rend > 0) {
+      const diff = ((maiorRend.rend - totaisBrasil.rend) / totaisBrasil.rend) * 100;
+      notas.push({
+        tag: 'PRODUTIVIDADE',
+        titulo: 'Volume colhido nem sempre é o maior rendimento por hectare',
+        texto: `A média nacional ponderada de <strong>${culturaSel.nome}</strong> é de <strong>${fmtNum(totaisBrasil.rend, 0)} kg/ha</strong>, enquanto <strong>${maiorRend.nome} (${maiorRend.sigla})</strong> alcança <strong>${fmtNum(maiorRend.rend, 0)} kg/ha</strong> (${diff >= 0 ? '+' : ''}${fmtNum(diff, 1)}% frente à média do Brasil).`,
+        ref: 'IBGE PAM · Rendimento médio (kg/ha)'
+      });
+    }
+
+    BDVoceSabia.render('bdVoceSabiaAgro', notas);
+  }
+
   function aplicarEstadoCulturaCarregado() {
     $('lblAnoSafra').textContent = `Ano de referência: ${anoSafra}`;
     $('kProdTotal').textContent = fmtTon(totaisBrasil.prod);
     $('kValorTotal').textContent = fmtMoeda(totaisBrasil.valor);
     $('kAreaTotal').textContent = fmtNum(totaisBrasil.area, 0) + ' ha';
 
+    let lider = null;
     if (dadosUf.length) {
-      const lider = dadosUf[0];
+      lider = dadosUf[0];
       $('kLiderAgro').textContent = `${lider.sigla} · ${fmtTon(lider.prod)}`;
       $('kLiderShare').textContent = `${lider.nome} (${fmtNum(lider.shareProd, 1)}% do Brasil)`;
       if (ufInspecionada && !dadosUf.some(x => x.sigla === ufInspecionada)) ufInspecionada = null;
@@ -189,6 +220,7 @@
 
     $('statusAgro').innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16C784]"></span><span>IBGE PAM (${anoSafra}) · ${culturaSel.nome}</span>`;
     atualizarVisualizacaoAgro();
+    montarVoceSabiaAgro(lider);
   }
 
   function atualizarVisualizacaoAgro() {

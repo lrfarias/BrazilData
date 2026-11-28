@@ -423,6 +423,49 @@
     }, btn);
   }
 
+  function montarVoceSabia(ultIpca12, igpm12Arr) {
+    if (!window.BDVoceSabia) return;
+    const notas = [];
+
+    if (igpm12Arr && igpm12Arr.length) {
+      const ultIgpm12 = igpm12Arr[igpm12Arr.length - 1];
+      const diff = ultIgpm12.v - ultIpca12.v;
+      notas.push({
+        tag: 'LEITURA CRUZADA',
+        titulo: 'Por que o IGP-M oscila mais que o IPCA?',
+        texto: `Em 12 meses (${ultIpca12.label}), o IPCA está em <strong>${fmtNum(ultIpca12.v, 2)}%</strong> e o IGP-M em <strong>${fmtNum(ultIgpm12.v, 2)}%</strong> (diferença de <strong>${diff >= 0 ? '+' : ''}${fmtNum(diff, 2)} p.p.</strong>). O IGP-M tem 60% de peso no IPA (atacado) e reage mais forte ao câmbio e a commodities, enquanto o IPCA mede o consumo final das famílias urbanas.`,
+        ref: 'BCB SGS 13522 & 189 • IBGE / FGV',
+        linkHref: '/cambio',
+        linkTexto: 'Ver câmbio ao vivo'
+      });
+    }
+
+    if (serieSm.length >= 2 && serieIpca.length >= 2) {
+      const mapSm = Object.fromEntries(serieSm.map(x => [x.ym, x.v]));
+      const base = serieIpca.filter(x => mapSm[x.ym] !== undefined);
+      if (base.length >= 2) {
+        const sm0 = mapSm[base[0].ym];
+        const smFim = mapSm[base[base.length - 1].ym];
+        let fatorIpca = 1;
+        for (let i = 1; i < base.length; i++) fatorIpca *= (1 + base[i].v / 100);
+        const varSm = ((smFim / sm0) - 1) * 100;
+        const varIpca = (fatorIpca - 1) * 100;
+        const ganhoReal = (((1 + varSm / 100) / (1 + varIpca / 100)) - 1) * 100;
+
+        notas.push({
+          tag: 'PODER DE COMPRA',
+          titulo: 'Reajuste nominal não é ganho real',
+          texto: `Entre <strong>${base[0].label}</strong> e <strong>${base[base.length - 1].label}</strong>, o Salário Mínimo variou <strong>${varSm >= 0 ? '+' : ''}${fmtNum(varSm, 1)}%</strong> nominalmente, contra <strong>+${fmtNum(varIpca, 1)}%</strong> do IPCA — o que equivale a uma variação real de <strong class="${ganhoReal >= 0 ? 'din-green' : 'din-red'}">${ganhoReal >= 0 ? '+' : ''}${fmtNum(ganhoReal, 1)}%</strong> acima da inflação.`,
+          ref: 'BCB SGS 1619 & 433',
+          linkHref: '/simulador-selic',
+          linkTexto: 'Simular juro real na Selic'
+        });
+      }
+    }
+
+    BDVoceSabia.render('bdVoceSabiaInfla', notas);
+  }
+
   Object.assign(window, {
     popularSelectsDatas,
     atalhoCalc,
@@ -458,6 +501,7 @@
     const ultIpca = serieIpca[serieIpca.length - 1];
     const ipca12Calc = serieIpca12.length ? serieIpca12 : calcularAcumulado12m(serieIpca);
     const ultIpca12 = ipca12Calc[ipca12Calc.length - 1];
+    const igpm12Arr = serieIgpm.length >= 12 ? calcularAcumulado12m(serieIgpm) : [];
 
     $('kIpca12').textContent = `${fmtNum(ultIpca12.v, 2)}%`;
     $('kIpca12Ref').textContent = `BCB / IBGE • Ref. ${ultIpca12.label}`;
@@ -465,8 +509,7 @@
     $('kIpcaMes').textContent = `${ultIpca.v >= 0 ? '+' : ''}${fmtNum(ultIpca.v, 2)}%`;
     $('kIpcaMesRef').textContent = `BCB / IBGE • Ref. ${ultIpca.label}`;
 
-    if (serieIgpm.length >= 12) {
-      const igpm12Arr = calcularAcumulado12m(serieIgpm);
+    if (igpm12Arr.length) {
       const ultIgpm12 = igpm12Arr[igpm12Arr.length - 1];
       $('kIgpm12').textContent = `${fmtNum(ultIgpm12.v, 2)}%`;
       $('kIgpm12Ref').textContent = `BCB SGS 189 • Ref. ${ultIgpm12.label}`;
@@ -500,5 +543,6 @@
 
     recalcularCorrecao();
     desenharAbaAnalise();
+    montarVoceSabia(ultIpca12, igpm12Arr);
   })();
 })();

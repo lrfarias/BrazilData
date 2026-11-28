@@ -202,6 +202,30 @@
     }
   }
 
+  function montarVoceSabiaSelic(selicPct, ipcaPct, juroRealPct, win, anos, cdbEquiv) {
+    if (!window.BDVoceSabia) return;
+    const lciPct = v('pctLci');
+    const notas = [
+      {
+        tag: 'LEITURA CRUZADA',
+        titulo: 'Juro nominal alto não significa ganho real automático',
+        texto: `Com Selic em <strong>${BD.num(selicPct, 2)}% a.a.</strong> e IPCA em <strong>${BD.num(ipcaPct, 2)}% a.a.</strong>, o juro real pela equação de Fisher é de <strong>${juroRealPct >= 0 ? '+' : ''}${BD.num(juroRealPct, 2)}% a.a.</strong> Quando a inflação sobe, parte do rendimento nominal apenas repõe a perda do poder de compra.`,
+        ref: 'BCB SGS 432 & 13522',
+        linkHref: '/inflacao',
+        linkTexto: 'Ver inflação e poder de compra'
+      },
+      {
+        tag: 'TRIBUTAÇÃO',
+        titulo: 'Como comparar LCI/LCA isenta com CDB tributado',
+        texto: `No horizonte de <strong>${anos} ${anos === 1 ? 'ano' : 'anos'}</strong>, uma LCI/LCA a <strong>${BD.num(lciPct, 0)}% do CDI</strong> (isenta de IR para pessoa física) entrega retorno líquido equivalente a um CDB de <strong class="din-green">${BD.num(cdbEquiv, 1)}% do CDI</strong> — e o líder líquido neste cenário é <strong>${win.n}</strong>.`,
+        ref: 'Tabela regressiva de IR • Renda Fixa BR',
+        linkHref: '/contas-publicas',
+        linkTexto: 'Ver dinâmica fiscal e dívida'
+      }
+    ];
+    BDVoceSabia.render('bdVoceSabiaSelic', notas);
+  }
+
   function calc() {
     const c0 = v('c0');
     const anos = v('anos'), m = anos * 12;
@@ -297,7 +321,13 @@
 
     $('kpiRendaReal').textContent = rRealLiq > 0 ? `${BD.brl(rendaRealMes, 0)} / mês` : 'R$ 0 (juro real ≤ 0)';
     $('kpiRendaNom').textContent = `Em valores de hoje sem corroer o principal · Nominal: ${BD.brl(rendaNomMes, 0)}/mês`;
-    $('kReal').textContent = BD.num(((1 + v('selic') / 100) / (1 + ipca) - 1) * 100, 2) + '% a.a.';
+
+    const selicVal = v('selic');
+    const ipcaVal = v('ipca');
+    const juroRealPct = ((1 + selicVal / 100) / (1 + ipcaVal / 100) - 1) * 100;
+    $('kReal').textContent = BD.num(juroRealPct, 2) + '% a.a.';
+
+    montarVoceSabiaSelic(selicVal, ipcaVal, juroRealPct, win, anos, cdbEquiv);
 
     ultimoEstado = { P, R, win, c0, ap, anos, ipca };
     if (abaGraf === 'pat') desenharPatrimonio();
