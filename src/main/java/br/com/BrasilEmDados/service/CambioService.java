@@ -1,12 +1,14 @@
 package br.com.BrasilEmDados.service;
 
 import br.com.BrasilEmDados.dto.CotacaoCambioResponse;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -20,6 +22,8 @@ public class CambioService {
     private final ReentrantLock lock = new ReentrantLock();
 
     private volatile CotacaoCambioResponse cacheAtual;
+    private volatile Instant ultimaTentativaFalha;
+    private volatile String ultimoErro;
 
     public CambioService() {
         this.restClient = RestClient.create();
@@ -50,9 +54,10 @@ public class CambioService {
                 CotacaoCambioResponse nova = new CotacaoCambioResponse(
                         externa.base_code() != null ? externa.base_code() : "USD",
                         agora,
-                        "open.er-api.com (cache 5min)",
+                        "ExchangeRate-API (open.er-api.com · cache 5min)",
                         Collections.unmodifiableMap(externa.rates()));
                 this.cacheAtual = nova;
+                this.ultimoErro = null;
                 return nova;
             }
 
@@ -62,6 +67,8 @@ public class CambioService {
 
             throw new IllegalStateException("Não foi possível obter as cotações de câmbio no momento.");
         } catch (Exception ex) {
+            this.ultimaTentativaFalha = Instant.now();
+            this.ultimoErro = ex.getMessage();
             if (this.cacheAtual != null) {
                 return this.cacheAtual;
             }
@@ -69,6 +76,39 @@ public class CambioService {
         } finally {
             lock.unlock();
         }
+    }
+
+    public void limparCache() {
+        lock.lock();
+        try {
+            this.cacheAtual = null;
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    @Scheduled(fixedDelay = 300_000, initialDelay = 15_000)
+    public void atualizarEmSegundoPlano() {
+        try {
+            obterCotacoesUsd();
+        } catch (Exception ignored) {
+        }
+    }
+
+    public Map<String, Object> obterStatus() {
+        CotacaoCambioResponse atual = this.cacheAtual;
+        Map<String, Object> status = new LinkedHashMap<>();
+        status.put("entidade", "ExchangeRate-API (Open Access)");
+        status.put("urlFonte", URL_CAMBIO_USD);
+        status.put("cacheAtivo", atual != null);
+        status.put("ultimaColeta", atual != null ? atual.atualizadoEm().toString() : null);
+        status.put("qtdMoedas", atual != null && atual.rates() != null ? atual.rates().size() : 0);
+        if (this.ultimoErro != null) {
+            status.put("ultimoErro", this.ultimoErro);
+            status.put("ultimaTentativaFalha",
+                    this.ultimaTentativaFalha != null ? this.ultimaTentativaFalha.toString() : null);
+        }
+        return status;
     }
 
     private record ExternalRateApiResponse(
