@@ -1,7 +1,10 @@
 (() => {
+  const ANO_PADRAO = 2024;
+  const CARGA_TRIBUTARIA_PADRAO = 0.324; // 32,4% do PIB (STN)
+
   let ufSelecionada = 'SP';
   let nomeUfSelecionada = 'São Paulo';
-  let anoSelecionado = 2021;
+  let anoSelecionado = ANO_PADRAO;
   let regiaoSelecionada = 'Todas';
   let modoSelecao = 'regiao'; // 'estado' | 'regiao'
   let abaLateral = 'resumo';  // 'resumo' | 'destaques' | 'evolucao'
@@ -236,25 +239,41 @@
     BDVoceSabia.render('bdVoceSabiaPib', notas);
   }
 
-  async function atualizarBaseCompleta() {
-    const emCache = window.BDUF && BDUF.obterCacheIndicadores ? BDUF.obterCacheIndicadores() : null;
-    if (emCache && emCache.length) {
-      todosIndicadores = emCache;
-      processarDadosAno(anoSelecionado);
-      return;
+  async function atualizarBaseCompleta(forcar = false) {
+    const btnAtualizar = document.getElementById('btnAtualizarDadosPib');
+    if (forcar && btnAtualizar) {
+      btnAtualizar.disabled = true;
+      btnAtualizar.innerText = 'Atualizando...';
     }
 
-    const urls = location.protocol !== 'file:' ? ['/api/indicadores'] : [];
+    if (!forcar) {
+      const emCache = window.BDUF && BDUF.obterCacheIndicadores ? BDUF.obterCacheIndicadores() : null;
+      const cacheTemAnoPadrao = emCache && emCache.some(i => Number(i.anoReferencia) === ANO_PADRAO);
+      if (emCache && emCache.length && cacheTemAnoPadrao) {
+        todosIndicadores = emCache;
+        processarDadosAno(anoSelecionado);
+        return;
+      }
+    }
+
+    const sufixo = forcar ? `?_t=${Date.now()}` : '';
+    const urls = location.protocol !== 'file:' ? [`/api/indicadores${sufixo}`] : [];
     try {
       todosIndicadores = window.BDAPI
         ? await BDAPI.fetchWithFallback(urls, { timeoutMs: 8000 })
-        : await (await fetch('/api/indicadores')).json();
+        : await (await fetch(`/api/indicadores${sufixo}`, { cache: 'no-store' })).json();
+
       if (window.BDUF && BDUF.salvarCacheIndicadores) BDUF.salvarCacheIndicadores(todosIndicadores);
       processarDadosAno(anoSelecionado);
     } catch (e) {
       console.error('Erro ao buscar base de indicadores:', e);
       document.getElementById('tabelaRankingBody').innerHTML =
-        `<tr><td colspan="7" class="py-4 text-center din-text-muted">Base de indicadores indisponível no momento. <button type="button" onclick="atualizarBaseCompleta()" class="underline din-green font-semibold ml-1 cursor-pointer">Tentar novamente</button></td></tr>`;
+        `<tr><td colspan="7" class="py-4 text-center din-text-muted">Base de indicadores indisponível no momento. <button type="button" onclick="atualizarBaseCompleta(true)" class="underline din-green font-semibold ml-1 cursor-pointer">Tentar novamente</button></td></tr>`;
+    } finally {
+      if (btnAtualizar) {
+        btnAtualizar.disabled = false;
+        btnAtualizar.innerText = '↻ Atualizar dados';
+      }
     }
   }
 
@@ -301,7 +320,7 @@
     Object.values(mapaDadosPorUf).forEach(d => {
       const pibReais = d.pibMil * 1000;
       d.sharePib = pibTotalBrasilMil > 0 ? (d.pibMil / pibTotalBrasilMil) * 100 : 0;
-      d.impostoReais = pibReais * 0.33;
+      d.impostoReais = pibReais * CARGA_TRIBUTARIA_PADRAO;
     });
 
     document.querySelectorAll('.labelAno').forEach(el => el.innerText = ano);
@@ -337,7 +356,7 @@
       ? (popRecorte / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' milhões'
       : 'Sincronize o ano';
 
-    document.getElementById('kpiImpostoBrasil').innerText = formatarMoedaCompacta(pibRecorteReais * 0.33);
+    document.getElementById('kpiImpostoBrasil').innerText = formatarMoedaCompacta(pibRecorteReais * CARGA_TRIBUTARIA_PADRAO);
 
     const ordenados = [...filtrados].sort((a, b) => b.pibMil - a.pibMil);
     if (ordenados.length > 0) {
@@ -453,7 +472,7 @@
     }
 
     const valoresPib = anos.map(a => porAno[a]);
-    const valoresImp = valoresPib.map(v => v * 0.33);
+    const valoresImp = valoresPib.map(v => v * CARGA_TRIBUTARIA_PADRAO);
     const cresc = ((valoresPib[valoresPib.length - 1] - valoresPib[0]) / valoresPib[0]) * 100;
 
     const badge = document.getElementById('badgeCrescEvolucao');
@@ -473,7 +492,7 @@
         labels: anos,
         datasets: [
           { label: 'PIB', data: valoresPib, borderColor: '#046C4E', backgroundColor: 'rgba(22,199,132,0.12)', fill: true, borderWidth: 2.5, tension: 0.25, pointRadius: 4, pointBackgroundColor: '#16C784' },
-          { label: 'Arrecadação est. (33%)', data: valoresImp, borderColor: '#EA3943', borderDash: [4, 3], borderWidth: 2, tension: 0.25, pointRadius: 3 }
+          { label: 'Arrecadação est. (32,4%)', data: valoresImp, borderColor: '#EA3943', borderDash: [4, 3], borderWidth: 2, tension: 0.25, pointRadius: 3 }
         ]
       },
       options: opts
@@ -526,7 +545,7 @@
     let pibCorrente = pibInicialReais;
     for (let i = 0; i < anosProjecao; i++) {
       pibCorrente *= (1 + (taxaCrescimento / 100));
-      impostoAcumulado += (pibCorrente * 0.33);
+      impostoAcumulado += (pibCorrente * CARGA_TRIBUTARIA_PADRAO);
     }
 
     document.getElementById('simResPibFinal').innerText = formatarMoedaCompacta(pibFinalReais);
@@ -1073,8 +1092,8 @@
 
   window.onload = async () => {
     const urlParams = window.BDURL
-      ? BDURL.ler({ ano: 2021, regiao: 'Todas', uf: '' })
-      : { ano: 2021, regiao: 'Todas', uf: '' };
+      ? BDURL.ler({ ano: ANO_PADRAO, regiao: 'Todas', uf: '' })
+      : { ano: ANO_PADRAO, regiao: 'Todas', uf: '' };
 
     const paramAno = Number(urlParams.ano);
     const selAno = document.getElementById('selectAno');
@@ -1089,7 +1108,7 @@
     renderBotoesRegiao();
     popularSelects();
     await iniciarMapaD3();
-    await atualizarBaseCompleta();
+    await atualizarBaseCompleta(false);
 
     const paramUf = String(urlParams.uf || '').toUpperCase();
     if (paramUf && BDUF.UFS.includes(paramUf)) {

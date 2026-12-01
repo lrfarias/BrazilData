@@ -1,7 +1,9 @@
 (() => {
   const $ = i => document.getElementById(i);
+  const ANO_PADRAO = 2024;
+  const TAXA_PADRAO_PCT = 32.4;
 
-  let TAXA = 0.33, anoAtual = null, anosDisponiveis = [];
+  let TAXA = TAXA_PADRAO_PCT / 100, anoAtual = null, anosDisponiveis = [];
   let TODOS = [], D_ALL = [], D = [], col = 'arrec', dir = -1;
   let mediaHabBR = 0, mediaIdhBR = 0, pibTotalBR = 0, popTotalBR = 0;
   let ufSel = 'SP', ufComp = 'RJ', regiaoSel = 'Todas', modoSel = 'regiao';
@@ -93,7 +95,7 @@
       ano: anoAtual || '',
       regiao: regiaoSel && regiaoSel !== 'Todas' ? regiaoSel : '',
       uf: modoSel === 'estado' && ufSel ? ufSel : '',
-      taxa: pct !== 33 ? pct : ''
+      taxa: pct !== TAXA_PADRAO_PCT ? pct : ''
     });
   }
 
@@ -117,7 +119,7 @@
       BDChart.baixarPNG('grafScatter', {
         titulo: `Capacidade Tributária por Habitante × IDH (${recorte} · ${anoAtual || ''})`,
         subtitulo: `Carga tributária simulada: ${BD.num(TAXA * 100, 1)}% do PIB`,
-        fonte: 'IBGE (SIDRA 5938) & PNUD / Ipea / FJP (Radar IDHM 2021)',
+        fonte: 'IBGE (SIDRA 5938) & PNUD / Ipea / FJP (Radar IDHM)',
         nomeArquivo: `brasilemdados-tributo-idh-${anoAtual || 'br'}`
       });
     } else {
@@ -134,9 +136,9 @@
     if (!window.BDChart) return;
     const recorte = regiaoSel === 'Todas' ? 'Brasil' : `Região ${regiaoSel}`;
     BDChart.copiarABNT({
-      titulo: `Impostos Estimados, População e IDH (${recorte}, ${anoAtual || 2021})`,
-      fonteOficial: 'IBGE e PNUD/Ipea/FJP',
-      serie: 'SIDRA 5938 e Radar IDHM 2021'
+      titulo: `Impostos Estimados, População e IDH (${recorte}, ${anoAtual || ANO_PADRAO})`,
+      fonteOficial: 'IBGE, STN e PNUD/Ipea/FJP',
+      serie: 'SIDRA 5938/6579 e Radar IDHM'
     }, btn);
   }
 
@@ -198,7 +200,7 @@
         tag: 'DESENVOLVIMENTO',
         titulo: 'Capacidade produtiva e IDH caminham juntos, mas não em linha reta',
         texto: `No recorte atual (${anoAtual}), o maior IDH aparece em <strong>${liderIdh.nome} (${liderIdh.sigla})</strong> com <strong>${BD.num(liderIdh.idh, 3)}</strong>, frente à média nacional de <strong>${BD.num(mediaIdhBR, 3)}</strong>. Cruzar tributo por habitante e IDH ajuda a separar eficiência produtiva de estrutura demográfica e redistribuição regional.`,
-        ref: 'PNUD / Ipea / FJP (Radar IDHM 2021)',
+        ref: 'PNUD / Ipea / FJP (Radar IDHM)',
         linkHref: '/terminal-pib',
         linkTexto: 'Explorar PIB e vocação setorial'
       }
@@ -1112,19 +1114,29 @@
     a.click();
   }
 
-  async function carregarIndicadoresImposto() {
-    const urls = location.protocol !== 'file:' ? ['/api/indicadores'] : [];
+  async function carregarIndicadoresImposto(forcar = false) {
+    const btn = $('btnAtualizarDadosImposto');
+    if (forcar && btn) {
+      btn.disabled = true;
+      btn.textContent = 'Atualizando...';
+    }
+
+    const sufixo = forcar ? `?_t=${Date.now()}` : '';
+    const urls = location.protocol !== 'file:' ? [`/api/indicadores${sufixo}`] : [];
     try {
       TODOS = window.BDAPI
         ? await BDAPI.fetchWithFallback(urls, { timeoutMs: 8000 })
-        : await BD.indicadores();
+        : await (forcar ? (await fetch(`/api/indicadores${sufixo}`, { cache: 'no-store' })).json() : BD.indicadores());
+
+      if (window.BDUF && BDUF.salvarCacheIndicadores) BDUF.salvarCacheIndicadores(TODOS);
+
       anosDisponiveis = [...new Set(TODOS.filter(i => /per capita/i.test(i.nome)).map(i => +i.anoReferencia))].sort((a, b) => b - a);
       if (!anosDisponiveis.length) throw new Error('sem anos');
       $('ano').innerHTML = anosDisponiveis.map(a => `<option value="${a}">${a}</option>`).join('');
 
       const urlParams = window.BDURL
-        ? BDURL.ler({ ano: anosDisponiveis[0], regiao: 'Todas', uf: '', taxa: 33 })
-        : { ano: anosDisponiveis[0], regiao: 'Todas', uf: '', taxa: 33 };
+        ? BDURL.ler({ ano: anosDisponiveis[0], regiao: 'Todas', uf: '', taxa: TAXA_PADRAO_PCT })
+        : { ano: anosDisponiveis[0], regiao: 'Todas', uf: '', taxa: TAXA_PADRAO_PCT };
 
       const paramAno = Number(urlParams.ano);
       const anoInicial = anosDisponiveis.includes(paramAno) ? paramAno : anosDisponiveis[0];
@@ -1136,8 +1148,13 @@
         selecionarEstado(paramUf);
       }
     } catch (e) {
-      $('tbody').innerHTML = '<tr><td colspan="9" class="py-4 din-red">Não foi possível carregar os indicadores. <button type="button" onclick="carregarIndicadoresImposto()" class="underline din-green font-semibold ml-1 cursor-pointer">Tentar novamente</button></td></tr>';
+      $('tbody').innerHTML = '<tr><td colspan="9" class="py-4 din-red">Não foi possível carregar os indicadores. <button type="button" onclick="carregarIndicadoresImposto(true)" class="underline din-green font-semibold ml-1 cursor-pointer">Tentar novamente</button></td></tr>';
       console.error(e);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '↻ Atualizar dados';
+      }
     }
   }
 
@@ -1162,8 +1179,8 @@
 
   (() => {
     const urlParams = window.BDURL
-      ? BDURL.ler({ ano: 2021, regiao: 'Todas', uf: '', taxa: 33 })
-      : { ano: 2021, regiao: 'Todas', uf: '', taxa: 33 };
+      ? BDURL.ler({ ano: ANO_PADRAO, regiao: 'Todas', uf: '', taxa: TAXA_PADRAO_PCT })
+      : { ano: ANO_PADRAO, regiao: 'Todas', uf: '', taxa: TAXA_PADRAO_PCT };
 
     const paramTaxa = parseFloat(urlParams.taxa);
     if (!Number.isNaN(paramTaxa) && paramTaxa >= 20 && paramTaxa <= 45) {
@@ -1177,6 +1194,6 @@
 
     renderBotoesRegiao();
     iniciarMapa();
-    carregarIndicadoresImposto();
+    carregarIndicadoresImposto(false);
   })();
 })();
