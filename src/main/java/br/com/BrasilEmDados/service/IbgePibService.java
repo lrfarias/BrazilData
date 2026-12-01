@@ -5,16 +5,19 @@ import br.com.BrasilEmDados.model.Estado;
 import br.com.BrasilEmDados.model.IndicadorEconomico;
 import br.com.BrasilEmDados.repository.EstadoRepository;
 import br.com.BrasilEmDados.repository.IndicadorEconomicoRepository;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.net.URI;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -22,12 +25,21 @@ import java.util.Optional;
 @Service
 public class IbgePibService {
 
+    public static final int ANO_INICIO_PADRAO = 2018;
+    public static final int ANO_FIM_PADRAO = 2024;
+
+    private static final String URL_FONTE_PIB = "https://www.ibge.gov.br/estatisticas/economicas/contas-nacionais/9054-contas-regionais-do-brasil.html";
+    private static final String URL_FONTE_POP = "https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html";
+
     private final RestClient restClient;
     private final ObjectMapper objectMapper;
     private final EstadoRepository estadoRepository;
     private final IndicadorEconomicoRepository indicadorRepository;
 
-    // Mapa oficial do código IBGE para a Sigla da UF (imune a erros de acentuação)
+    private volatile Instant ultimaSincronizacao;
+    private volatile String ultimoErro;
+    private volatile List<Integer> anosSincronizados = List.of();
+
     private static final Map<String, String> CODIGO_IBGE_PARA_SIGLA = Map.ofEntries(
             Map.entry("11", "RO"), Map.entry("12", "AC"), Map.entry("13", "AM"),
             Map.entry("14", "RR"), Map.entry("15", "PA"), Map.entry("16", "AP"),
@@ -66,19 +78,19 @@ public class IbgePibService {
                 return listaPib;
             }
 
-            JsonNode series = root.get(0)
-                    .path("resultados").get(0)
-                    .path("series");
+            JsonNode resultados = root.get(0).path("resultados");
+            if (!resultados.isArray() || resultados.isEmpty()) {
+                return listaPib;
+            }
+
+            JsonNode series = resultados.get(0).path("series");
 
             for (JsonNode item : series) {
                 String codigoIbge = item.path("localidade").path("id").asString("");
                 String nomeEstado = item.path("localidade").path("nome").asString("");
                 String valorStr = item.path("serie").path(String.valueOf(ano)).asString("0");
 
-                BigDecimal valorPib = (valorStr != null && valorStr.matches("\\d+(\\.\\d+)?"))
-                        ? new BigDecimal(valorStr)
-                        : BigDecimal.ZERO;
-
+                BigDecimal valorPib = parseBigDecimal(valorStr);
                 listaPib.add(new PibEstadualDTO(codigoIbge, nomeEstado, ano, valorPib));
 
                 String sigla = CODIGO_IBGE_PARA_SIGLA.get(codigoIbge);
@@ -96,7 +108,7 @@ public class IbgePibService {
                         indicador.setValor(valorPib);
                         indicador.setAnoReferencia(ano);
                         indicador.setUnidade("Mil Reais");
-                        indicador.setFonte("IBGE");
+                        indicador.setFonte("IBGE (SIDRA 5938 · Contas Regionais)");
                         indicador.setEstado(estado);
 
                         indicadorRepository.save(indicador);
@@ -107,40 +119,41 @@ public class IbgePibService {
             return listaPib;
 
         } catch (Exception e) {
-            e.printStackTrace();
-            throw new RuntimeException("Erro ao consultar e salvar PIB do IBGE: " + e.getMessage(), e);
+            this.ultimoErro = "PIB " + ano + ": " + e.getMessage();
+            throw new RuntimeException("Erro ao consultar e salvar PIB do IBGE (" + ano + "): " + e.getMessage(), e);
         }
     }
 
     @Transactional
     public List<IndicadorEconomico> sincronizarPopulacaoEPibPerCapita(int ano) {
         try {
-            String url = "https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/"
+            String urlEstimativa = "https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/"
                     + ano + "/variaveis/9324?localidades=N3%5Ball%5D";
+            String fontePop = "IBGE (SIDRA 6579 · Estimativas)";
 
-            String respostaJson = restClient.get()
-                    .uri(URI.create(url))
-                    .retrieve()
-                    .body(String.class);
+            JsonNode series = buscarSeriesIbge(urlEstimativa);
 
-            JsonNode root = objectMapper.readTree(respostaJson);
-            List<IndicadorEconomico> salvos = new ArrayList<>();
-
-            if (root == null || !root.isArray() || root.isEmpty()) {
-                return salvos;
+            // Anos de Censo (ex: 2022) não constam na tabela 6579; usa Censo Demográfico
+            // (4714 / var 93)
+            if (series == null || series.isEmpty()) {
+                String urlCenso = "https://servicodados.ibge.gov.br/api/v3/agregados/4714/periodos/"
+                        + ano + "/variaveis/93?localidades=N3%5Ball%5D";
+                series = buscarSeriesIbge(urlCenso);
+                fontePop = "IBGE (SIDRA 4714 · Censo Demográfico)";
             }
 
-            JsonNode series = root.get(0).path("resultados").get(0).path("series");
+            List<IndicadorEconomico> salvos = new ArrayList<>();
+            if (series == null || series.isEmpty()) {
+                return salvos;
+            }
 
             for (JsonNode item : series) {
                 String codigoIbge = item.path("localidade").path("id").asString("");
                 String valorStr = item.path("serie").path(String.valueOf(ano)).asString("0");
 
-                BigDecimal populacao = (valorStr != null && valorStr.matches("\\d+(\\.\\d+)?"))
-                        ? new BigDecimal(valorStr)
-                        : BigDecimal.ZERO;
-
+                BigDecimal populacao = parseBigDecimal(valorStr);
                 String sigla = CODIGO_IBGE_PARA_SIGLA.get(codigoIbge);
+
                 if (sigla != null && populacao.compareTo(BigDecimal.ZERO) > 0) {
                     Optional<Estado> estadoOpt = estadoRepository.findBySiglaIgnoreCase(sigla);
 
@@ -155,7 +168,7 @@ public class IbgePibService {
                         indPop.setValor(populacao);
                         indPop.setAnoReferencia(ano);
                         indPop.setUnidade("Habitantes");
-                        indPop.setFonte("IBGE");
+                        indPop.setFonte(fontePop);
                         indPop.setEstado(estado);
                         salvos.add(indicadorRepository.save(indPop));
 
@@ -174,7 +187,7 @@ public class IbgePibService {
                             indPerCapita.setValor(pibPerCapita);
                             indPerCapita.setAnoReferencia(ano);
                             indPerCapita.setUnidade("R$");
-                            indPerCapita.setFonte("IBGE (Cálculo Derivado)");
+                            indPerCapita.setFonte("IBGE (SIDRA 5938/6579 · Derivado)");
                             indPerCapita.setEstado(estado);
                             salvos.add(indicadorRepository.save(indPerCapita));
                         }
@@ -183,8 +196,84 @@ public class IbgePibService {
             }
             return salvos;
         } catch (Exception e) {
-            throw new RuntimeException("Erro ao sincronizar população do IBGE: " + e.getMessage(), e);
+            this.ultimoErro = "População " + ano + ": " + e.getMessage();
+            throw new RuntimeException("Erro ao sincronizar população do IBGE (" + ano + "): " + e.getMessage(), e);
         }
     }
 
+    public Map<String, Object> sincronizarSerieCompleta(int anoInicio, int anoFim) {
+        List<Integer> ok = new ArrayList<>();
+        Map<Integer, String> falhas = new LinkedHashMap<>();
+
+        for (int ano = anoInicio; ano <= anoFim; ano++) {
+            try {
+                List<PibEstadualDTO> pibs = consultarPibEstadual(ano);
+                List<IndicadorEconomico> pops = sincronizarPopulacaoEPibPerCapita(ano);
+                if (!pibs.isEmpty() || !pops.isEmpty()) {
+                    ok.add(ano);
+                }
+            } catch (Exception e) {
+                falhas.put(ano, e.getMessage());
+            }
+        }
+
+        this.ultimaSincronizacao = Instant.now();
+        this.anosSincronizados = List.copyOf(ok);
+        this.ultimoErro = falhas.isEmpty() ? null : falhas.toString();
+
+        Map<String, Object> resumo = new LinkedHashMap<>();
+        resumo.put("anosSincronizados", ok);
+        resumo.put("falhas", falhas);
+        resumo.put("sincronizadoEm", this.ultimaSincronizacao.toString());
+        return resumo;
+    }
+
+    // Roda automaticamente toda segunda-feira às 04:00 (horário do servidor)
+    @Scheduled(cron = "0 0 4 * * MON")
+    public void sincronizarAgendado() {
+        sincronizarSerieCompleta(ANO_INICIO_PADRAO, ANO_FIM_PADRAO);
+    }
+
+    public Map<String, Object> obterStatus() {
+        Map<String, Object> status = new LinkedHashMap<>();
+        status.put("entidade", "IBGE — Instituto Brasileiro de Geografia e Estatística");
+        status.put("tabelas",
+                List.of("SIDRA 5938 (PIB Estadual)", "SIDRA 6579 (População)", "SIDRA 4714 (Censo 2022)"));
+        status.put("periodoAlvo", ANO_INICIO_PADRAO + "-" + ANO_FIM_PADRAO);
+        status.put("anosSincronizados", this.anosSincronizados);
+        status.put("ultimaColeta", this.ultimaSincronizacao != null ? this.ultimaSincronizacao.toString() : null);
+        status.put("urlsOficiais", Map.of("pib", URL_FONTE_PIB, "populacao", URL_FONTE_POP));
+        if (this.ultimoErro != null) {
+            status.put("ultimoErro", this.ultimoErro);
+        }
+        return status;
+    }
+
+    private JsonNode buscarSeriesIbge(String url) {
+        try {
+            String respostaJson = restClient.get()
+                    .uri(URI.create(url))
+                    .retrieve()
+                    .body(String.class);
+
+            JsonNode root = objectMapper.readTree(respostaJson);
+            if (root == null || !root.isArray() || root.isEmpty()) {
+                return null;
+            }
+            JsonNode resultados = root.get(0).path("resultados");
+            if (!resultados.isArray() || resultados.isEmpty()) {
+                return null;
+            }
+            return resultados.get(0).path("series");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private BigDecimal parseBigDecimal(String valorStr) {
+        if (valorStr != null && valorStr.matches("\\d+(\\.\\d+)?")) {
+            return new BigDecimal(valorStr);
+        }
+        return BigDecimal.ZERO;
+    }
 }
