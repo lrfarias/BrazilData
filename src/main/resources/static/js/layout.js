@@ -216,7 +216,10 @@ th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--gr)}
 
   let autoBadge = 'DADOS ABERTOS';
   let autoSub = 'Terminal de Inteligência Econômica e Setorial';
-  if (/infla|ipca|igpm|poder/.test(ctxStr)) {
+  if (/metodologia|transparencia/.test(ctxStr)) {
+    autoBadge = 'GOVERNANÇA';
+    autoSub = 'Fontes Oficiais, Metodologia & Status das APIs';
+  } else if (/infla|ipca|igpm|poder/.test(ctxStr)) {
     autoBadge = 'BCB · IBGE';
     autoSub = 'Inflação Oficial (IPCA/IGP-M) & Poder de Compra';
   } else if (/contas-publicas|divida|fiscal|tesouro/.test(ctxStr)) {
@@ -329,6 +332,10 @@ th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--gr)}
           <a href="${rota('economia')}" class="flex items-center gap-3 px-4 py-2 text-xs font-semibold din-text-main hover:din-secondary-bg transition">
             <span class="din-green text-sm leading-none">←</span> Voltar ao Hub Economia
           </a>
+          <a href="${rota('metodologia')}" class="flex items-center gap-3 px-4 py-2 text-xs font-semibold din-text-main hover:din-secondary-bg transition">
+            <svg class="w-4 h-4 din-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            Metodologia & Status API
+          </a>
           ${temRanking ? `<a href="${linkClassif}" onclick="document.getElementById('bdMenu').classList.add('hidden')" class="flex items-center gap-3 px-4 py-2 text-xs font-semibold din-text-main hover:din-secondary-bg transition">
             <svg class="w-4 h-4 din-text-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg>
             Classificação Estadual
@@ -370,10 +377,18 @@ th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--gr)}
 
   const ftr = `<footer class="border-t din-border din-card-bg py-6 text-xs din-text-muted mt-8 ocultar-em-presentation">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row justify-between items-center gap-3">
-      <span><strong class="din-text-main">BrasilEmDados</strong> · Terminal de Inteligência Econômica e Setorial</span>
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3">
+        <span><strong class="din-text-main">BrasilEmDados</strong> · Terminal de Inteligência Econômica e Setorial</span>
+        <a id="bdFooterStatus" href="${rota('metodologia')}"
+          class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full din-secondary-bg border din-border text-[11px] font-medium din-text-muted hover:din-text-main transition">
+          <span id="bdStatusDot" class="w-2 h-2 rounded-full bg-[#9299A3]"></span>
+          <span id="bdStatusTxt">Verificando API…</span>
+        </a>
+      </div>
       <div class="flex flex-wrap items-center justify-center gap-4">
         <a href="${rota('index')}" class="hover:din-text-main transition">Início</a>
         <a href="${rota('economia')}" class="hover:din-text-main transition">Economia</a>
+        <a href="${rota('metodologia')}" class="hover:din-text-main transition">Metodologia</a>
         <a href="${rota('glossario')}" class="hover:din-text-main transition">Glossário</a>
         <a href="${rota('sobre')}" class="hover:din-text-main transition">Sobre</a>
         <a href="${rota('contato')}" class="hover:din-text-main transition">Contato</a>
@@ -384,6 +399,25 @@ th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--gr)}
   if (elHdr) elHdr.innerHTML = hdr;
   const elFtr = document.getElementById('bd-footer');
   if (elFtr) elFtr.innerHTML = ftr;
+
+  // Consulta leve de saúde da API para o selo do rodapé
+  if (!isFile && document.getElementById('bdStatusDot')) {
+    fetch('/api/status', { cache: 'no-store' })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(data => {
+        const dot = document.getElementById('bdStatusDot');
+        const txt = document.getElementById('bdStatusTxt');
+        const periodo = data?.fontes?.ibge?.periodoAlvo || '2018-2024';
+        if (dot) dot.style.background = '#16C784';
+        if (txt) txt.textContent = `API Online · Dados ${periodo}`;
+      })
+      .catch(() => {
+        const dot = document.getElementById('bdStatusDot');
+        const txt = document.getElementById('bdStatusTxt');
+        if (dot) dot.style.background = '#F59E0B';
+        if (txt) txt.textContent = 'Transparência & Fontes';
+      });
+  }
 
   document.querySelectorAll('header nav a').forEach(a => {
     a.addEventListener('click', () => {
@@ -456,7 +490,8 @@ th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--gr)}
       txtF.textContent = document.fullscreenElement ? 'Sair Tela Cheia' : 'Modo Tela Cheia';
     });
   }
-const btnResumo = document.getElementById('bdCopiarResumo');
+
+  const btnResumo = document.getElementById('bdCopiarResumo');
   const txtResumo = document.getElementById('bdCopiarResumoTxt');
   if (btnResumo && txtResumo) {
     btnResumo.onclick = async () => {
@@ -473,6 +508,7 @@ const btnResumo = document.getElementById('bdCopiarResumo');
       }
     };
   }
+
   const DICIONARIO = {
     PIB: 'Soma de todos os bens e serviços finais produzidos em um território em um período.',
     VAB: 'Valor que cada setor (Agro, Indústria, Serviços) agrega aos insumos antes dos impostos.',

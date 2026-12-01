@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Fontes oficiais, dicionário de dados, fórmulas metodológicas e status em tempo real das integrações do BrasilEmDados.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="BrasilEmDados">
+  <meta property="og:title" content="Metodologia, Fontes Oficiais & Status — BrasilEmDados">
+  <meta property="og:description" content="Transparência estatística, séries SIDRA/BCB/STN/PNUD e monitoramento ao vivo das coletas.">
+  <meta property="og:url" content="https://brasilemdadosp.com/metodologia">
+  <meta property="og:image" content="https://brasilemdadosp.com/download.png">
+  <title>Metodologia & Transparência — BrasilEmDados</title>
+  <link rel="stylesheet" href="/css/tailwind.min.css">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=2">
+  <link rel="stylesheet" href="/css/theme.css">
+</head>
+<body class="min-h-screen font-sans flex flex-col justify-between">
+  <div>
+    <div id="bd-header" data-badge="GOVERNANÇA" data-sub="Fontes Oficiais, Metodologia & Status das APIs"></div>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
+      <!-- Cabeçalho da Página -->
+      <section class="din-card-bg border din-border rounded-xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <span class="text-[11px] font-bold uppercase tracking-wider din-green">Transparência & Governança de Dados</span>
+          <h1 class="text-xl sm:text-2xl font-extrabold din-text-main">Metodologia, Fontes Oficiais e Status das APIs</h1>
+          <p class="text-xs sm:text-sm din-text-muted max-w-3xl">
+            Todos os indicadores estruturais do BrasilEmDados são coletados de órgãos públicos oficiais e padronizados em série histórica consistente (2018–2024) para evitar distorções em cruzamentos.
+          </p>
+        </div>
+        <button id="btnRecarregarStatus" type="button" onclick="carregarStatus()"
+          class="px-3.5 py-2 rounded-lg text-xs font-semibold din-secondary-bg border din-border din-text-main hover:border-[#16C784] transition cursor-pointer shrink-0">
+          ↻ Verificar agora
+        </button>
+      </section>
+
+      <!-- Status ao Vivo das Integrações (/api/status) -->
+      <section class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-bold din-text-main">Monitoramento em Tempo Real (<code class="text-xs font-mono din-green">/api/status</code>)</h2>
+          <span id="statusGeralBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full din-secondary-bg border din-border text-[11px] font-semibold din-text-muted">
+            <span class="w-2 h-2 rounded-full bg-[#9299A3]"></span> Consultando…
+          </span>
+        </div>
+
+        <div id="cardsStatus" class="grid grid-cols-1 md:grid-cols-2 gap-4 tabular-nums">
+          <div class="din-card-bg border din-border rounded-xl p-4 text-xs din-text-muted">Carregando status das integrações…</div>
+        </div>
+      </section>
+
+      <!-- Tabela de Fontes Oficiais -->
+      <section class="din-card-bg border din-border rounded-xl p-5 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-base font-bold din-text-main">Catálogo de Fontes Oficiais</h2>
+          <p class="text-xs din-text-muted">Séries utilizadas nos módulos estaduais, fiscais, monetários e setoriais.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b din-border din-text-muted uppercase">
+                <th class="py-2.5 px-2">Indicador</th>
+                <th class="py-2.5 px-2">Entidade / Órgão</th>
+                <th class="py-2.5 px-2">Tabela / Série</th>
+                <th class="py-2.5 px-2">Natureza</th>
+                <th class="py-2.5 px-2">Link Oficial</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y din-border">
+              <tr>
+                <td class="py-2.5 px-2 font-semibold din-text-main">PIB Estadual (2018–2024)</td>
+                <td class="py-2.5 px-2 din-text-muted">IBGE — Contas Regionais</td>
+                <td class="py-2.5 px-2 font-mono din-text-main">SIDRA 5938 (Var. 37)</td>
+                <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded din-secondary-bg border din-border text-[10px] font-semibold din-green">Série Consolidada</span></td>
+                <td class="py-2.5 px-2"><a href="https://www.ibge.gov.br/estatisticas/economicas/contas-nacionais/9054-contas-regionais-do-brasil.html" target="_blank" rel="noopener" class="underline din-green">IBGE ↗</a></td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-2 font-semibold din-text-main">População por UF (2018–2024)</td>
+                <td class="py-2.5 px-2 din-text-muted">IBGE — Estimativas & Censo</td>
+                <td class="py-2.5 px-2 font-mono din-text-main">SIDRA 6579 / 4714 (Censo 2022)</td>
+                <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded din-secondary-bg border din-border text-[10px] font-semibold din-green">Série Consolidada</span></td>
+                <td class="py-2.5 px-2"><a href="https://www.ibge.gov.br/estatisticas/sociais/populacao/9103-estimativas-de-populacao.html" target="_blank" rel="noopener" class="underline din-green">IBGE ↗</a></td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-2 font-semibold din-text-main">Carga Tributária Bruta (32,4%)</td>
+                <td class="py-2.5 px-2 din-text-muted">Secretaria do Tesouro Nacional (STN)</td>
+                <td class="py-2.5 px-2 font-mono din-text-main">Boletim CTB — Governo Geral</td>
+                <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded din-secondary-bg border din-border text-[10px] font-semibold din-green">Anual Oficial</span></td>
+                <td class="py-2.5 px-2"><a href="https://www.tesourotransparente.gov.br/publicacoes/carga-tributaria-do-governo-geral" target="_blank" rel="noopener" class="underline din-green">Tesouro ↗</a></td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-2 font-semibold din-text-main">IDHM Estadual</td>
+                <td class="py-2.5 px-2 din-text-muted">PNUD Brasil / Ipea / FJP</td>
+                <td class="py-2.5 px-2 font-mono din-text-main">Atlas Brasil · Radar IDHM</td>
+                <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded din-secondary-bg border din-border text-[10px] font-semibold din-green">Série Estrutural</span></td>
+                <td class="py-2.5 px-2"><a href="https://www.atlasbrasil.org.br/" target="_blank" rel="noopener" class="underline din-green">Atlas Brasil ↗</a></td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-2 font-semibold din-text-main">Selic, IPCA e Dívida Pública</td>
+                <td class="py-2.5 px-2 din-text-muted">Banco Central do Brasil (BCB)</td>
+                <td class="py-2.5 px-2 font-mono din-text-main">API SGS (Séries Temporais)</td>
+                <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded din-secondary-bg border din-border text-[10px] font-semibold din-green">Diário / Mensal</span></td>
+                <td class="py-2.5 px-2"><a href="https://www3.bcb.gov.br/sgspub/" target="_blank" rel="noopener" class="underline din-green">BCB SGS ↗</a></td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-2 font-semibold din-text-main">Produção Agrícola (Safras)</td>
+                <td class="py-2.5 px-2 din-text-muted">IBGE — PAM</td>
+                <td class="py-2.5 px-2 font-mono din-text-main">SIDRA 5457</td>
+                <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded din-secondary-bg border din-border text-[10px] font-semibold din-green">Anual Oficial</span></td>
+                <td class="py-2.5 px-2"><a href="https://sidra.ibge.gov.br/pesquisa/pam/tabelas" target="_blank" rel="noopener" class="underline din-green">SIDRA ↗</a></td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-2 font-semibold din-text-main">Câmbio Global (USD Base)</td>
+                <td class="py-2.5 px-2 din-text-muted">ExchangeRate-API (Open Access)</td>
+                <td class="py-2.5 px-2 font-mono din-text-main">v6/latest/USD (cache 5 min)</td>
+                <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded din-secondary-bg border din-border text-[10px] font-semibold din-green">Tempo Real</span></td>
+                <td class="py-2.5 px-2"><a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener" class="underline din-green">API ↗</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Notas Metodológicas e Fórmulas -->
+      <section class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="din-card-bg border din-border rounded-xl p-5 shadow-sm space-y-2">
+          <h3 class="text-sm font-bold din-text-main">1. Pareamento Temporal (2018–2024) e Censo 2022</h3>
+          <p class="text-xs din-text-muted leading-relaxed">
+            Para garantir consistência nos indicadores cruzados (<strong>PIB per capita = PIB ÷ População</strong> e <strong>Produtividade = %PIB ÷ %População</strong>), todas as séries estaduais operam no mesmo recorte anual (2018 a 2024). Como a tabela de estimativas populacionais do IBGE (SIDRA 6579) não publica valores em anos censitários, o backend utiliza automaticamente o Censo Demográfico (SIDRA 4714, variável 93) para 2022.
+          </p>
+        </div>
+
+        <div class="din-card-bg border din-border rounded-xl p-5 shadow-sm space-y-2">
+          <h3 class="text-sm font-bold din-text-main">2. Estimativa Tributária e Pacto Federativo</h3>
+          <p class="text-xs din-text-muted leading-relaxed">
+            A arrecadação estadual estimada aplica a alíquota selecionada pelo usuário (padrão <strong>32,4% do PIB</strong>, referência consolidada da STN) sobre o PIB nominal de cada UF. Esse cálculo representa a capacidade tributária gerada no território (tributos federais, estaduais e municipais), não equivalendo ao orçamento disponível após transferências constitucionais (FPE/FPM).
+          </p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="bd-footer"></div>
+
+  <script src="/js/formatters.js"></script>
+  <script src="/js/layout.js?v=10"></script>
+  <script>
+    function fmtDataHora(iso) {
+      if (!iso) return 'Aguardando primeira coleta';
+      try {
+        return new Date(iso).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'medium' });
+      } catch {
+        return iso;
+      }
+    }
+
+    async function carregarStatus() {
+      const btn = document.getElementById('btnRecarregarStatus');
+      const badge = document.getElementById('statusGeralBadge');
+      const box = document.getElementById('cardsStatus');
+      if (btn) { btn.disabled = true; btn.textContent = 'Verificando...'; }
+
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const data = await res.json();
+
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#16C784]"></span> Sistema ${data.status || 'UP'} · ${fmtDataHora(data.timestamp)}`;
+
+        const ibge = data.fontes?.ibge || {};
+        const cambio = data.fontes?.cambio || {};
+
+        box.innerHTML = `
+          <div class="din-card-bg border din-border rounded-xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider din-green">IBGE · Contas Regionais & População</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold din-secondary-bg border din-border din-green">Ativo</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <p><span class="din-text-muted">Entidade:</span> <strong class="din-text-main">${ibge.entidade || 'IBGE'}</strong></p>
+              <p><span class="din-text-muted">Período alvo:</span> <strong class="din-text-main">${ibge.periodoAlvo || '2018-2024'}</strong></p>
+              <p><span class="din-text-muted">Anos sincronizados:</span> <strong class="din-text-main">${Array.isArray(ibge.anosSincronizados) && ibge.anosSincronizados.length ? ibge.anosSincronizados.join(', ') : 'Carregados no banco'}</strong></p>
+              <p><span class="din-text-muted">Última sincronização:</span> <strong class="din-text-main">${fmtDataHora(ibge.ultimaColeta)}</strong></p>
+            </div>
+          </div>
+
+          <div class="din-card-bg border din-border rounded-xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider din-green">Câmbio Global (USD Base)</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold din-secondary-bg border din-border ${cambio.cacheAtivo ? 'din-green' : 'din-text-muted'}">${cambio.cacheAtivo ? 'Cache Ativo' : 'Sob demanda'}</span>
+            </div>
+            <div class="space-y-1.5 text-xs">
+              <p><span class="din-text-muted">Provedor:</span> <strong class="din-text-main">${cambio.entidade || 'ExchangeRate-API'}</strong></p>
+              <p><span class="din-text-muted">Moedas monitoradas:</span> <strong class="din-text-main">${cambio.qtdMoedas || 0}</strong></p>
+              <p><span class="din-text-muted">Última coleta:</span> <strong class="din-text-main">${fmtDataHora(cambio.ultimaColeta)}</strong></p>
+              <p><span class="din-text-muted">Atualização automática:</span> <strong class="din-text-main">A cada 5 minutos (@Scheduled)</strong></p>
+            </div>
+          </div>
+        `;
+      } catch (e) {
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#EA3943]"></span> API indisponível`;
+        box.innerHTML = `<div class="din-card-bg border din-border rounded-xl p-4 text-xs din-red">Não foi possível consultar /api/status no momento.</div>`;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '↻ Verificar agora'; }
+      }
+    }
+
+    carregarStatus();
+  </script>
+</body>
+</html>
