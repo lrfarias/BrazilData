@@ -1,6 +1,5 @@
 ﻿User-agent: *
 Allow: /
-Disallow: /api/
-Disallow: /error/
+Disallow: /api/admin/
 
 Sitemap: https://brasilemdadosp.com/sitemap.xml
