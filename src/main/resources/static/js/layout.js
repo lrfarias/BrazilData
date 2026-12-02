@@ -564,5 +564,35 @@ th.s{cursor:pointer;user-select:none}th.s:hover{color:var(--gr)}
       if (window.BDUF && BDUF.salvarCacheIndicadores) BDUF.salvarCacheIndicadores(j);
       return j;
     }
+
+    
   };
+// Suporte a Modo Embed (?embed=1)
+  const isEmbed = new URLSearchParams(location.search).get('embed') === '1';
+  if (isEmbed) {
+    document.documentElement.setAttribute('data-embed', '1');
+    const badgeEmbed = document.createElement('a');
+    badgeEmbed.id = 'bd-embed-badge';
+    badgeEmbed.href = location.href.replace(/([?&])embed=1(&?)/, (_, p1, p2) => p2 ? p1 : '').replace(/\?$/, '');
+    badgeEmbed.target = '_blank';
+    badgeEmbed.rel = 'noopener';
+    badgeEmbed.innerHTML = 'Dados: <strong>BrasilEmDados</strong> ↗';
+    document.body.appendChild(badgeEmbed);
+  }
+
+  // Cabeçalho automático para Exportar Relatório (PDF / window.print)
+  const printHdr = document.createElement('div');
+  printHdr.id = 'bd-print-header';
+  const tituloLimpo = document.title.replace(/\s*[—·-]\s*BrasilEmDados$/i, '').trim();
+  const dataRelatorio = new Date().toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+  printHdr.innerHTML = `
+    <div>
+      <div style="font-size:15px;font-weight:800;color:#111827;">BrasilEmDados — ${tituloLimpo}</div>
+      <div style="font-size:10px;color:#4b5563;">Fonte: brasilemdadosp.com · Dados oficiais (IBGE, BCB, STN, PNUD)</div>
+    </div>
+    <div style="font-size:10px;color:#4b5563;text-align:right;">
+      Emitido em ${dataRelatorio}
+    </div>
+  `;
+  document.body.insertBefore(printHdr, document.body.firstChild);
 })();
